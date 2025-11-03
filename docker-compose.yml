@@ -1,0 +1,57 @@
+services:
+
+  servicio_usuarios:
+    build: ./servicio_usuarios
+    command: gunicorn --bind 0.0.0.0:5001 --reload app:app
+    volumes:
+      - ./servicio_usuarios:/app
+    networks:
+      - blog_network
+
+  servicio_posts:
+    build: ./servicio_posts
+    command: gunicorn --bind 0.0.0.0:5002 --reload app:app
+    volumes:
+      - ./servicio_posts:/app
+    environment:
+      - AUTH_SERVICE_URL=http://servicio_usuarios:5001
+      - COMMENTS_SERVICE_URL=http://servicio_comentarios:5003
+    networks:
+      - blog_network
+    depends_on:
+      - servicio_usuarios
+      - servicio_comentarios
+
+  servicio_comentarios:
+    build: ./servicio_comentarios
+    command: gunicorn --bind 0.0.0.0:5003 --reload app:app
+    volumes:
+      - ./servicio_comentarios:/app
+    environment:
+      - AUTH_SERVICE_URL=http://servicio_usuarios:5001
+    networks:
+      - blog_network
+    depends_on:
+      - servicio_usuarios
+
+  api_gateway:
+    build: ./api_gateway
+    command: gunicorn --bind 0.0.0.0:5004 --reload app:app
+    volumes:
+      - ./api_gateway:/app
+    ports:
+      - "5004:5004"
+    environment:
+      - AUTH_SERVICE_URL=http://servicio_usuarios:5001
+      - POSTS_SERVICE_URL=http://servicio_posts:5002
+      - COMMENTS_SERVICE_URL=http://servicio_comentarios:5003
+    networks:
+      - blog_network
+    depends_on:
+      - servicio_usuarios
+      - servicio_posts
+      - servicio_comentarios
+
+networks:
+  blog_network:
+    driver: bridge
